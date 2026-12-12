@@ -5,8 +5,8 @@ module.exports = async (req, res) => {
   if (req.headers['x-host-key'] !== HOST_KEY) return res.status(401).json({ error: 'Falsches Passwort' });
   try {
     if (req.method === 'POST') {
-      const { action, v } = req.body || {};
-      if (action === 'next') await game.next(v);
+      const { action, phase, index } = req.body || {};
+      if (action === 'goto') await game.goto(phase, index);
       else if (action === 'reset') await game.reset();
     }
     res.status(200).json(await game.hostView());

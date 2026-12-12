@@ -98,6 +98,7 @@ function stats(s) {
   return `<div class="stats"><div class="stat"><b>${s.score}</b><span>Punkte</span></div><div class="stat"><b>${s.rank}. ${move(s.move)}</b><span>Platz von ${s.of}</span></div></div>`;
 }
 
+let maxGid = '', maxOrd = -99;
 let joinedGid = store('quizGid') || '', myName = store('quizName') || '', sig = '', mine = {}, busy = false;
 
 async function post(url, body) {
@@ -149,6 +150,10 @@ function render(s) {
     if (sig !== 'join') { sig = 'join'; clearInterval(tick); renderedIndex = -1; mine = {}; show('vJoin'); }
     return;
   }
+  // Verspätete Antworten vom Server ignorieren (nie zurückspringen)
+  if (s.gid === maxGid && s.ord < maxOrd) return;
+  if (s.gid !== maxGid) { maxGid = s.gid; maxOrd = -99; }
+  maxOrd = Math.max(maxOrd, s.ord);
   const answeredHere = s.phase === 'question' && (s.answered || mine[s.index] !== undefined);
   const key = s.v + '|' + answeredHere;
   if (key === sig) return; // nichts Neues, Bildschirm nicht neu aufbauen
