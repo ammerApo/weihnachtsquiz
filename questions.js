@@ -35,10 +35,10 @@ module.exports = [
     info: "Verantwortlich ist das Myristicin. Schon eine ganze Nuss kann Rausch, Herzrasen und Übelkeit auslösen."
   },
   {
-    question: "Wie viel Cannabis hat die Nikolai Apotheke 2026 abgegeben?",
+    question: "Wie viel Cannabis hat die Nikolai-Apotheke 2026 abgegeben?",
     answers: ["ca. 350 g", "ca. 800 g", "ca. 1.550 g", "ca. 4.000 g"],
     correct: 2,
-    info: "Gut 1,5 Kilo Cannabis, alles aus der Nikolai Apotheke und streng nach Rezept."
+    info: "Gut 1,5 Kilo Cannabis, alles aus der Nikolai-Apotheke und streng nach Rezept."
   },
   {
     question: "Welcher Artikel wurde 2026 im ganzen Verbund am häufigsten verkauft?",
@@ -47,7 +47,7 @@ module.exports = [
     info: "Olynth mit rund 9.400 Packungen vor Ibudolor (7.300), Novaminsulfon 1A (4.400) und Metamizol Zentiva (4.000)."
   },
   {
-    question: "Wie viele Mitglieder hat die Betriebsfeuerwehr der Nikolai Apotheke?",
+    question: "Wie viele Mitglieder hat die Betriebsfeuerwehr der Nikolai-Apotheke?",
     answers: ["0", "1", "3", "12"],
     correct: 1,
     info: "Der Helm ist schon gedruckt."

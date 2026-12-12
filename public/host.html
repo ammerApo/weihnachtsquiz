@@ -39,15 +39,22 @@
   .titleRow .millBig img { width: 9vh; }
   .lobbyHead h1 { font-size: min(7.5vh, 5.2vw); }
   .lobbyHead .sub { font-size: 2.6vh; opacity: .85; font-weight: 600; }
-  .lobby { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 4vw; align-items: center; min-height: 0; }
+  .lobby { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) min(36vw, 62vh); gap: 2.6vw; align-items: center; min-height: 0; }
+  .lobby .mid { min-width: 0; }
+  .rules { background: rgba(6,26,82,.85); border: .3vh solid rgba(246,199,68,.7); border-radius: 2.4vh; padding: 2.6vh 2.4vw; box-shadow: 0 1vh 4vh rgba(0,0,0,.35); }
+  .rules h2 { margin: 0 0 2vh; color: var(--gold); font-size: 3.4vh; font-weight: 900; }
+  .rule { display: flex; gap: 1.4vw; align-items: flex-start; margin-top: 1.8vh; font-size: 2.1vh; line-height: 1.35; opacity: .95; }
+  .rule b { display: block; font-size: 2.4vh; margin-bottom: .3vh; }
+  .rule .ic { flex: 0 0 5vh; height: 5vh; border-radius: 50%; display: grid; place-items: center; font-size: 2.6vh; font-weight: 900; }
+  .ic.ok { background: #1fa34a; } .ic.fast { background: #f6c744; color: #1a1200; } .ic.no { background: #b3001b; } .ic.lock { background: #2a6fdb; }
   .qr { background: #fff; padding: 2vh; border-radius: 2.4vh; box-shadow: 0 0 7vh rgba(246,199,68,.35); animation: glow 3s ease-in-out infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 10vh rgba(246,199,68,.6); } }
-  .qr img { width: 40vh; height: 40vh; display: block; }
+  .qr img { width: 38vh; height: 38vh; display: block; }
   .url { text-align: center; color: #0b2a6b; font-weight: 800; font-size: 2.3vh; margin-top: 1vh; }
   .count { font-size: 8vh; font-weight: 900; color: var(--gold); line-height: 1; }
   .count small { display: block; font-size: 2.6vh; color: #fff; font-weight: 600; opacity: .8; margin-top: 1vh; }
-  .names { display: flex; flex-wrap: wrap; gap: 1vh; margin-top: 2.4vh; max-height: 36vh; overflow: hidden; align-content: flex-start; }
-  .names span { background: rgba(255,255,255,.1); border: 1px solid rgba(90,143,230,.7); padding: .6vh 1.6vh; border-radius: 99px; font-size: 2.2vh; font-weight: 600; animation: pop .45s cubic-bezier(.2,1.6,.4,1) both; }
+  .names { display: flex; flex-wrap: wrap; gap: .8vh; margin-top: 2.4vh; max-height: 42vh; overflow: hidden; align-content: flex-start; }
+  .names span { background: rgba(255,255,255,.1); border: 1px solid rgba(90,143,230,.7); padding: .5vh 1.3vh; border-radius: 99px; font-size: 1.9vh; font-weight: 600; animation: pop .45s cubic-bezier(.2,1.6,.4,1) both; }
   @keyframes pop { from { transform: scale(.3); opacity: 0; } }
   .logos { position: fixed; left: 0; right: 0; bottom: 0; height: 9vh; z-index: 2; background: #fff; display: flex; align-items: center; justify-content: space-around; padding: 0 3vw; box-shadow: 0 -1vh 4vh rgba(0,0,0,.35); border-top: .5vh solid var(--red); }
   .logos img { height: 4.6vh; max-width: 15vw; object-fit: contain; }
@@ -147,9 +154,16 @@
     </div>
     <div class="lobby">
       <div class="qr"><img id="qrimg" alt="QR Code"><div class="url" id="url"></div></div>
-      <div>
+      <div class="mid">
         <div class="count"><span id="pc">0</span><small>Mitspieler sind dabei</small></div>
         <div class="names" id="names"></div>
+      </div>
+      <div class="rules">
+        <h2>So gibt es Punkte</h2>
+        <div class="rule"><span class="ic ok">✓</span><div><b>Richtige Antwort</b>500 Punkte</div></div>
+        <div class="rule"><span class="ic fast">⚡</span><div><b>Schnell sein lohnt sich</b>bis zu 500 Bonuspunkte, je schneller desto mehr</div></div>
+        <div class="rule"><span class="ic no">✕</span><div><b>Falsch oder keine Antwort</b>0 Punkte</div></div>
+        <div class="rule"><span class="ic lock">🔒</span><div><b>Erst zuhören, dann tippen</b>Abgestimmt wird nach dem Vorlesen. Jede Antwort zählt sofort und kann nicht geändert werden.</div></div>
       </div>
     </div>
   </div>
@@ -416,17 +430,48 @@ addEventListener('resize', resize); resize();
 })();
 
 /* ---------- Konfetti ---------- */
+// Siegerehrung: es regnet Kapseln und Tabletten
 function confetti() {
   const cv = $('confetti'), x = cv.getContext('2d');
-  const cols = ['#f6c744', '#e30d24', '#5a8ec4', '#ffffff', '#33cf67'];
-  const parts = Array.from({ length: 260 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .6, w: 6 + Math.random() * 8, h: 10 + Math.random() * 10,
-    vy: 2 + Math.random() * 3, vx: (Math.random() - .5) * 2, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[(Math.random() * cols.length) | 0] }));
-  const until = Date.now() + 9000;
+  const caps = [['#e30d24', '#ffffff'], ['#f6c744', '#5a8ec4'], ['#33cf67', '#ffffff'], ['#ff7aa8', '#7a5cff'], ['#ff9f1c', '#ffffff'], ['#5a8ec4', '#ffffff'], ['#e30d24', '#f6c744']];
+  const tabs = ['#ffffff', '#fff3b8', '#ffc7d6', '#c9e4ff', '#cdf3c4', '#ffd9a8', '#e6d4ff'];
+  const u = Math.max(8, cv.height / 70); // Grundgröße passend zur Beamer Auflösung
+  const parts = Array.from({ length: 150 }, () => {
+    const kind = Math.random() < .5 ? 'cap' : Math.random() < .55 ? 'round' : 'oval';
+    return { kind, x: Math.random() * cv.width, y: -40 - Math.random() * cv.height * .8, s: u * (.8 + Math.random() * .7),
+      vy: 2 + Math.random() * 3.2, vx: (Math.random() - .5) * 1.6, r: Math.random() * 6, vr: (Math.random() - .5) * .12, flip: Math.random() * 6, vf: .03 + Math.random() * .06,
+      c: kind === 'cap' ? caps[(Math.random() * caps.length) | 0] : tabs[(Math.random() * tabs.length) | 0] };
+  });
+  function rr(w, h) { const rad = h / 2; x.beginPath(); x.moveTo(-w / 2 + rad, -h / 2); x.lineTo(w / 2 - rad, -h / 2); x.arc(w / 2 - rad, 0, rad, -Math.PI / 2, Math.PI / 2); x.lineTo(-w / 2 + rad, h / 2); x.arc(-w / 2 + rad, 0, rad, Math.PI / 2, Math.PI * 1.5); x.closePath(); }
+  function draw(p) {
+    x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.scale(1, .55 + .45 * Math.abs(Math.cos(p.flip)));
+    x.strokeStyle = 'rgba(0,0,0,.22)'; x.lineWidth = Math.max(1, p.s * .08);
+    if (p.kind === 'cap') {
+      const w = p.s * 3, h = p.s * 1.15;
+      x.save(); rr(w, h); x.clip();
+      x.fillStyle = p.c[0]; x.fillRect(-w / 2, -h / 2, w / 2, h);
+      x.fillStyle = p.c[1]; x.fillRect(0, -h / 2, w / 2, h);
+      x.fillStyle = 'rgba(255,255,255,.45)'; x.fillRect(-w / 2 + h * .3, -h * .32, w - h * .6, h * .16);
+      x.restore(); rr(w, h); x.stroke();
+      x.beginPath(); x.moveTo(0, -h / 2); x.lineTo(0, h / 2); x.stroke();
+    } else if (p.kind === 'round') {
+      const rad = p.s * .9;
+      x.beginPath(); x.arc(0, 0, rad, 0, Math.PI * 2); x.fillStyle = p.c; x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(-rad * .65, 0); x.lineTo(rad * .65, 0); x.stroke();
+    } else {
+      x.beginPath(); x.ellipse(0, 0, p.s * 1.35, p.s * .75, 0, 0, Math.PI * 2); x.fillStyle = p.c; x.fill(); x.stroke();
+      x.beginPath(); x.ellipse(-p.s * .3, -p.s * .25, p.s * .45, p.s * .14, -.2, 0, Math.PI * 2); x.fillStyle = 'rgba(255,255,255,.5)'; x.fill();
+    }
+    x.restore();
+  }
+  const until = Date.now() + 10000;
   (function f() {
     x.clearRect(0, 0, cv.width, cv.height);
-    for (const p of parts) { p.y += p.vy; p.x += p.vx + Math.sin(p.y / 30); p.r += p.vr;
-      if (p.y > cv.height + 20 && Date.now() < until - 3000) { p.y = -20; p.x = Math.random() * cv.width; }
-      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); }
+    for (const p of parts) {
+      p.y += p.vy; p.x += p.vx + Math.sin(p.y / 60) * .6; p.r += p.vr; p.flip += p.vf;
+      if (p.y > cv.height + 40 && Date.now() < until - 3500) { p.y = -40; p.x = Math.random() * cv.width; }
+      draw(p);
+    }
     if (Date.now() < until) requestAnimationFrame(f); else x.clearRect(0, 0, cv.width, cv.height);
   })();
 }
