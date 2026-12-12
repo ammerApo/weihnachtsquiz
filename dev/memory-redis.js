@@ -10,7 +10,8 @@ class MemoryRedis {
   async hset(k, obj) { await this.tick(); const m = this.hm(k); for (const [f, v] of Object.entries(obj)) m.set(f, v); return 1; }
   async hsetnx(k, f, v) { await this.tick(); const m = this.hm(k); if (m.has(f)) return 0; m.set(f, v); return 1; }
   async hget(k, f) { await this.tick(); const m = this.h.get(k); return m && m.has(f) ? m.get(f) : null; }
-  async hgetall(k) { await this.tick(); const m = this.h.get(k); return m && m.size ? Object.fromEntries(m) : null; }
+  // Wie der echte Upstash Client mit automaticDeserialization: false: flache Liste [Feld, Wert, ...]
+  async hgetall(k) { await this.tick(); const m = this.h.get(k); return m && m.size ? [...m.entries()].flat() : []; }
   async hlen(k) { await this.tick(); const m = this.h.get(k); return m ? m.size : 0; }
   async hvals(k) { await this.tick(); const m = this.h.get(k); return m ? [...m.values()] : []; }
 }
