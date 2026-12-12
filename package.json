@@ -1,13 +1,15 @@
 {
   "name": "weihnachtsquiz",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
+  "scripts": {
+    "dev": "node dev/local.js"
+  },
   "dependencies": {
-    "express": "^4.21.2",
-    "qrcode": "^1.5.4",
-    "socket.io": "^4.8.1"
+    "@upstash/redis": "^1.35.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "express": "^4.21.2"
   }
 }

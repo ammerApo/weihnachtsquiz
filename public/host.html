@@ -122,6 +122,7 @@
   button { font: inherit; cursor: pointer; border: 0; border-radius: 1vh; padding: 1.3vh 2.2vw; font-size: 2.2vh; font-weight: 800; }
   .next { background: var(--gold); color: #1a1200; }
   .ghost { background: rgba(255,255,255,.14); color: #fff; }
+  .netErr { position: fixed; top: 2vh; left: 50%; transform: translateX(-50%); z-index: 40; background: #b3001b; color: #fff; padding: 1vh 2vw; border-radius: 1vh; font-weight: 700; font-size: 2vh; }
 
   .login { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2vh; }
   .login h1 { font-size: 7vh; }
@@ -146,7 +147,7 @@
       <div class="sub">QR Code scannen, Namen eingeben und mitspielen!</div>
     </div>
     <div class="lobby">
-      <div class="qr"><img src="/qr.png" alt="QR Code"><div class="url" id="url"></div></div>
+      <div class="qr"><img id="qrimg" alt="QR Code"><div class="url" id="url"></div></div>
       <div>
         <div class="count"><span id="pc">0</span><small>Mitspieler sind dabei</small></div>
         <div class="names" id="names"></div>
@@ -191,15 +192,14 @@
   <img class="mill" src="/img/muehle.png" alt="">
 </div>
 
+<div class="netErr hidden" id="netErr"></div>
 <div class="ctrl hidden" id="ctrl">
   <button class="ghost" id="soundBtn" title="Ton an oder aus (M)">🔊</button>
   <button class="ghost" id="resetBtn">Neu starten</button>
   <button class="next" id="nextBtn">Weiter</button>
 </div>
 
-<script src="/socket.io/socket.io.js"></script>
 <script>
-const socket = io();
 const $ = (id) => document.getElementById(id);
 const L = ['A', 'B', 'C', 'D', 'E'];
 const RING = 276.5;
@@ -232,28 +232,59 @@ $('soundBtn').onclick = () => { audio(); setMute(!muted); };
 
 /* ---------- Login und Steuerung ---------- */
 function getKey() { try { return localStorage.getItem('hostKey') || ''; } catch (e) { return ''; } }
+/* Kommunikation mit dem Server: Abfrage jede Sekunde statt Live Verbindung */
+let polling = null, busy = false;
+async function api(method, body) {
+  const r = await fetch('/api/host', { method, headers: { 'Content-Type': 'application/json', 'x-host-key': lastKey }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  if (r.status === 401) { logout('Falsches Passwort'); return null; }
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Fehler');
+  return d;
+}
+async function poll() {
+  if (busy) return;
+  busy = true;
+  try { const s = await api('GET'); if (s) { $('netErr').classList.add('hidden'); render(s); } }
+  catch (e) { $('netErr').textContent = e.message.includes('Datenbank') ? e.message : 'Verbindung wird gesucht …'; $('netErr').classList.remove('hidden'); }
+  busy = false;
+}
+function logout(msg) {
+  clearInterval(polling); polling = null; lastKey = '';
+  try { localStorage.removeItem('hostKey'); } catch (e) {}
+  $('vLogin').classList.remove('hidden'); $('ctrl').classList.add('hidden'); $('loginErr').textContent = msg || '';
+}
 function login(k) {
-  socket.emit('host:join', k, (r) => {
-    if (r && r.ok) {
-      try { localStorage.setItem('hostKey', k); } catch (e) {}
-      lastKey = k; $('vLogin').classList.add('hidden'); $('ctrl').classList.remove('hidden');
-    } else { $('loginErr').textContent = 'Falsches Passwort'; }
-  });
+  lastKey = k;
+  api('GET').then((s) => {
+    if (!s) return;
+    try { localStorage.setItem('hostKey', k); } catch (e) {}
+    $('vLogin').classList.add('hidden'); $('ctrl').classList.remove('hidden');
+    render(s);
+    if (!polling) polling = setInterval(poll, 1000);
+  }).catch((e) => { $('loginErr').textContent = e.message; });
 }
 $('loginBtn').onclick = () => { audio(); login($('key').value); };
 $('key').addEventListener('keydown', (e) => { if (e.key === 'Enter') { audio(); login($('key').value); } });
-socket.on('connect', () => { const k = lastKey || getKey(); if (k) login(k); });
+if (getKey()) login(getKey());
 
-function next() { audio(); socket.emit('host:next'); }
+let sending = false;
+async function send(body) {
+  if (sending || !state) return;
+  sending = true;
+  try { const s = await api('POST', body); if (s) render(s); } catch (e) {}
+  sending = false;
+}
+function next() { audio(); send({ action: 'next', v: state && state.v }); }
 $('nextBtn').onclick = next;
-$('resetBtn').onclick = () => { if (confirm('Quiz wirklich neu starten? Alle Spieler werden entfernt.')) socket.emit('host:reset'); };
+$('resetBtn').onclick = () => { if (confirm('Quiz wirklich neu starten? Alle Spieler werden entfernt.')) { lastAnswered = 0; renderedIdx = -1; send({ action: 'reset' }); } };
 document.addEventListener('keydown', (e) => {
   if (!lastKey || e.target.tagName === 'INPUT') return;
   if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter' || e.key === 'PageDown') { e.preventDefault(); next(); }
   if (e.key === 'm' || e.key === 'M') setMute(!muted);
   if (e.key === 'f' || e.key === 'F') { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); }
 });
-fetch('/join-url').then((r) => r.json()).then((d) => { $('url').textContent = d.url.replace(/^https?:\/\//, '').replace(/\/$/, ''); });
+$('url').textContent = location.host;
+$('qrimg').src = '/api/qr';
 
 function show(v) {
   ['vLobby', 'vQuestion', 'vScores', 'vFinal'].forEach((x) => $(x).classList.toggle('hidden', x !== v));
@@ -263,10 +294,15 @@ function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 function moveHtml(m) { return m > 0 ? `<span class="mv up">▲ ${m}</span>` : m < 0 ? `<span class="mv down">▼ ${-m}</span>` : '<span class="mv"></span>'; }
 
 /* ---------- Anzeige ---------- */
-socket.on('state', (s) => {
-  const prev = state; state = s;
+function render(s) {
+  const prev = state;
+  if (prev && s.v < prev.v) return; // veraltete Antwort ignorieren
+  state = s;
   const changed = !prev || prev.phase !== s.phase || prev.index !== s.index;
-  clearInterval(tick);
+  if (changed) clearInterval(tick);
+  if (s.phase === 'lobby' && changed) { lastAnswered = 0; renderedIdx = -1; }
+  // Restzeit aus Serverzeit berechnen
+  s.remaining = s.phase === 'question' ? Math.max(0, s.deadline - s.now) : s.seconds * 1000;
 
   if (s.phase === 'lobby') {
     show('vLobby');
@@ -305,7 +341,7 @@ socket.on('state', (s) => {
       $('nextBtn').textContent = 'Antworten freigeben';
     } else $('clock').classList.remove('wait');
     if (s.phase === 'question' && changed) sfx.go();
-    if (s.phase === 'question') {
+    if (s.phase === 'question' && changed) {
       const end = Date.now() + s.remaining, total = s.seconds * 1000;
       let last = -1;
       const upd = () => {
@@ -359,8 +395,7 @@ socket.on('state', (s) => {
     setTimeout(() => { sfx.fanfare(); confetti(); }, ((n - 1) * 1.4 + 2.2) * 1000);
     $('nextBtn').textContent = 'Fertig';
   }
-});
-socket.on('reset', () => { lastAnswered = 0; renderedIdx = -1; });
+}
 
 /* ---------- Schnee ---------- */
 const c = $('snow'), ctx = c.getContext('2d');

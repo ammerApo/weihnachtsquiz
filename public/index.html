@@ -77,9 +77,7 @@
   </div>
 </div>
 
-<script src="/socket.io/socket.io.js"></script>
 <script>
-const socket = io();
 const $ = (id) => document.getElementById(id);
 const L = ['A', 'B', 'C', 'D', 'E'];
 const COL = ['#d63a3a', '#2a6fdb', '#e0a100', '#1fa34a', '#8a3ad6'];
@@ -101,19 +99,44 @@ function stats(s) {
   return `<div class="stats"><div class="stat"><b>${s.score}</b><span>Punkte</span></div><div class="stat"><b>${s.rank}. ${move(s.move)}</b><span>Platz von ${s.of}</span></div></div>`;
 }
 
-function join() {
+let joinedGid = store('quizGid') || '', myName = store('quizName') || '', sig = '', mine = {}, busy = false;
+
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Fehler');
+  return d;
+}
+async function join() {
   const name = $('name').value.trim();
   $('err').textContent = '';
-  socket.emit('player:join', { name, token }, (r) => {
-    if (!r || !r.ok) { $('err').textContent = (r && r.error) || 'Fehler'; return; }
-    store('quizName', name);
-  });
+  if (!name) { $('err').textContent = 'Bitte gib einen Namen ein.'; return; }
+  $('joinBtn').disabled = true;
+  try {
+    const d = await post('/api/join', { name, token });
+    joinedGid = d.gid; myName = name; store('quizGid', d.gid); store('quizName', name);
+    sig = ''; if (lastState) render(lastState);
+  } catch (e) { $('err').textContent = e.message; }
+  $('joinBtn').disabled = false;
 }
 $('joinBtn').onclick = join;
 $('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
 
-socket.on('connect', () => socket.emit('player:rejoin', token, () => {}));
-socket.on('reset', () => { show('vJoin'); renderedIndex = -1; });
+async function poll() {
+  if (busy) return;
+  busy = true;
+  try {
+    const knows = lastState && lastState.phase === 'question' && mine[lastState.index] !== undefined ? '&a=1' : '';
+    const r = await fetch('/api/state?token=' + encodeURIComponent(token) + knows, { cache: 'no-store' });
+    if (r.ok) { lastState = await r.json(); render(lastState); }
+  } catch (e) {}
+  busy = false;
+  // Waehrend Fragen jede Sekunde nachfragen, in Wartephasen seltener (spart Datenbankabfragen)
+  const ph = lastState && lastState.phase;
+  setTimeout(poll, ph === 'read' || ph === 'question' || ph === 'reveal' ? 1000 : ph === 'scores' ? 1200 : 2000);
+}
+let lastState = null;
+poll();
 
 function chosen(s, i) {
   return wait(`<div class="emoji">🔒</div><div class="big">Antwort eingeloggt</div>
@@ -121,16 +144,25 @@ function chosen(s, i) {
     <div class="muted">Warte auf die Auflösung am Beamer …</div>`);
 }
 
-socket.on('state', (s) => {
+function render(s) {
+  // Nicht angemeldet (oder Quiz wurde neu gestartet): Namenseingabe zeigen
+  if (s.gid !== joinedGid) {
+    if (sig !== 'join') { sig = 'join'; clearInterval(tick); renderedIndex = -1; mine = {}; show('vJoin'); }
+    return;
+  }
+  const answeredHere = s.phase === 'question' && (s.answered || mine[s.index] !== undefined);
+  const key = s.v + '|' + answeredHere;
+  if (key === sig) return; // nichts Neues, Bildschirm nicht neu aufbauen
+  sig = key;
   clearInterval(tick);
   const fresh = lastPhase !== s.phase; lastPhase = s.phase;
 
-  if (s.phase === 'lobby') return wait(`<div class="emoji">🎅</div><div class="big">Hallo ${esc(s.name)}!</div><div class="muted">Du bist dabei. Schau auf den Beamer,<br>gleich geht es los.</div>`);
+  if (s.phase === 'lobby') return wait(`<div class="emoji">🎅</div><div class="big">Hallo ${esc(myName)}!</div><div class="muted">Du bist dabei. Schau auf den Beamer,<br>gleich geht es los.</div>`);
 
   if (s.phase === 'read') return wait(`<div class="emoji">👂</div><div class="muted">Frage ${s.index + 1} von ${s.total}</div><div class="big" style="font-size:22px">${esc(s.question)}</div><div class="muted">Hör gut zu!<br>Gleich kannst du antworten.</div>`);
 
   if (s.phase === 'question') {
-    if (s.answered) return chosen(s, s.choice);
+    if (answeredHere) return chosen(s, s.answered ? s.choice : mine[s.index]);
     show('vQuestion');
     $('step').textContent = `Frage ${s.index + 1} von ${s.total}`;
     if (renderedIndex !== s.index) {
@@ -139,33 +171,39 @@ socket.on('state', (s) => {
       const g = $('grid');
       g.className = 'grid' + (s.answers.length === 5 ? ' five' : '');
       g.innerHTML = s.answers.map((a, i) => `<button class="btn c${i}" data-i="${i}"><span class="l">${L[i]}</span><span class="t">${esc(a)}</span></button>`).join('');
-      g.querySelectorAll('.btn').forEach((b) => b.onclick = () => {
-        const i = Number(b.dataset.i);
-        socket.emit('player:answer', i);
-        if (navigator.vibrate) navigator.vibrate(40);
-        chosen(s, i);
-      });
     }
-    const end = Date.now() + s.remaining, total = s.seconds * 1000;
+    $('grid').querySelectorAll('.btn').forEach((b) => b.onclick = async () => {
+      const i = Number(b.dataset.i);
+      mine[s.index] = i;
+      if (navigator.vibrate) navigator.vibrate(40);
+      chosen(s, i);
+      try { await post('/api/answer', { token, choice: i }); }
+      catch (e) { delete mine[s.index]; sig = ''; wait(`<div class="emoji">⚠️</div><div class="big">${esc(e.message)}</div>`); }
+    });
+    const end = Date.now() + Math.max(0, s.deadline - s.now), total = s.seconds * 1000;
     const upd = () => { const ms = Math.max(0, end - Date.now()); $('timebar').style.width = (ms / total * 100) + '%'; $('timebar').classList.toggle('low', ms < 5000); $('secs').textContent = Math.ceil(ms / 1000) + ' s'; };
     upd(); tick = setInterval(upd, 100);
     return;
   }
 
   if (s.phase === 'reveal') {
-    if (!fresh && !s.result) return;
+    if (!s.known) return wait(`<div class="emoji">👀</div><div class="big">Schau auf den Beamer!</div><div class="muted">Bei der nächsten Frage bist du dabei.</div>`);
     if (!s.result) return wait(`<div class="emoji">🙈</div><div class="big">Zu spät!</div><div class="muted">Diesmal keine Antwort abgegeben.</div>${stats(s)}`);
     if (s.result.correct) { if (navigator.vibrate) navigator.vibrate([60, 60, 120]); return wait(`<div class="emoji">🎉</div><div class="big">Richtig!</div><div class="chip" style="background:#1fa34a">+${s.result.points} Punkte</div>${stats(s)}`, 'result-ok'); }
     return wait(`<div class="emoji">🎄</div><div class="big">Leider falsch</div><div class="muted">Nächstes Mal klappt es!</div>${stats(s)}`, 'result-bad');
   }
 
-  if (s.phase === 'scores') return wait(`<div class="emoji">📊</div><div class="big">Zwischenstand</div><div class="muted">Schau auf den Beamer!</div>${stats(s)}`);
+  if (s.phase === 'scores') {
+    if (!s.known) return wait(`<div class="emoji">📊</div><div class="big">Zwischenstand</div><div class="muted">Schau auf den Beamer!</div>`);
+    return wait(`<div class="emoji">📊</div><div class="big">Zwischenstand</div><div class="muted">Schau auf den Beamer!</div>${stats(s)}`);
+  }
 
   if (s.phase === 'final') {
+    if (!s.known) return wait(`<div class="emoji">⭐</div><div class="big">Danke fürs Mitspielen</div><div class="muted">und frohe Weihnachten!</div>`);
     const e = s.rank === 1 ? '🏆' : s.rank === 2 ? '🥈' : s.rank === 3 ? '🥉' : '⭐';
     return wait(`<div class="emoji">${e}</div><div class="big">Platz ${s.rank} von ${s.of}</div><div class="chip" style="background:#c9971c">${s.score} Punkte</div><div class="muted">Danke fürs Mitspielen<br>und frohe Weihnachten!</div>`);
   }
-});
+}
 </script>
 </body>
 </html>
