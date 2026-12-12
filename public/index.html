@@ -70,8 +70,7 @@
   <div id="vWait" class="center hidden"></div>
 
   <div id="vQuestion" class="hidden" style="flex:1;display:flex;flex-direction:column">
-    <div class="meta"><span id="step"></span><span id="secs"></span></div>
-    <div class="bar"><div id="timebar"></div></div>
+    <div class="meta"><span id="step"></span><span>Jetzt abstimmen!</span></div>
     <div class="q" id="qtext"></div>
     <div class="grid" id="grid"></div>
   </div>
@@ -180,15 +179,12 @@ function render(s) {
       try { await post('/api/answer', { token, choice: i }); }
       catch (e) { delete mine[s.index]; sig = ''; wait(`<div class="emoji">⚠️</div><div class="big">${esc(e.message)}</div>`); }
     });
-    const end = Date.now() + Math.max(0, s.deadline - s.now), total = s.seconds * 1000;
-    const upd = () => { const ms = Math.max(0, end - Date.now()); $('timebar').style.width = (ms / total * 100) + '%'; $('timebar').classList.toggle('low', ms < 5000); $('secs').textContent = Math.ceil(ms / 1000) + ' s'; };
-    upd(); tick = setInterval(upd, 100);
     return;
   }
 
   if (s.phase === 'reveal') {
     if (!s.known) return wait(`<div class="emoji">👀</div><div class="big">Schau auf den Beamer!</div><div class="muted">Bei der nächsten Frage bist du dabei.</div>`);
-    if (!s.result) return wait(`<div class="emoji">🙈</div><div class="big">Zu spät!</div><div class="muted">Diesmal keine Antwort abgegeben.</div>${stats(s)}`);
+    if (!s.result) return wait(`<div class="emoji">🙈</div><div class="big">Keine Antwort</div><div class="muted">Diesmal gibt es keine Punkte.</div>${stats(s)}`);
     if (s.result.correct) { if (navigator.vibrate) navigator.vibrate([60, 60, 120]); return wait(`<div class="emoji">🎉</div><div class="big">Richtig!</div><div class="chip" style="background:#1fa34a">+${s.result.points} Punkte</div>${stats(s)}`, 'result-ok'); }
     return wait(`<div class="emoji">🎄</div><div class="big">Leider falsch</div><div class="muted">Nächstes Mal klappt es!</div>${stats(s)}`, 'result-bad');
   }

@@ -60,15 +60,10 @@
   .ladder { display: flex; gap: .6vh; margin-top: 1.2vh; }
   .ladder i { width: 3.4vh; height: .8vh; border-radius: 99px; background: rgba(255,255,255,.18); }
   .ladder i.done { background: var(--gold-d); } .ladder i.now { background: var(--gold); box-shadow: 0 0 1.4vh var(--gold); }
-  .clock { position: relative; width: 13vh; height: 13vh; }
-  .clock svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-  .clock circle { fill: none; stroke-width: 7; }
-  .clock .bg { stroke: rgba(255,255,255,.12); fill: var(--box2); }
-  .clock .fg { stroke: var(--gold); stroke-linecap: round; transition: stroke-dashoffset .25s linear, stroke .3s; }
-  .clock.low .fg { stroke: #ff4d5e; }
-  .clock .num { position: absolute; inset: 0; display: grid; place-items: center; font-size: 5.4vh; font-weight: 900; color: var(--gold); }
-  .clock.low .num { color: #ff4d5e; animation: beat 1s infinite; }
-  .clock.wait { opacity: .55; }
+  .status { padding: 1.4vh 3vh; border-radius: 99px; font-weight: 800; font-size: 2.4vh; letter-spacing: .06em; border: .3vh solid var(--gold); color: var(--gold); background: var(--box2); white-space: nowrap; }
+  .status.open { background: var(--gold); color: #1a1200; animation: pulse 1.6s ease-in-out infinite; }
+  .status.wait { opacity: .6; }
+  @keyframes pulse { 50% { box-shadow: 0 0 4vh rgba(246,199,68,.7); transform: scale(1.04); } }
   @keyframes beat { 15% { transform: scale(1.18); } 30% { transform: none; } }
 
   .shape { clip-path: polygon(3.2% 0, 96.8% 0, 100% 50%, 96.8% 100%, 3.2% 100%, 0 50%); }
@@ -161,10 +156,7 @@
         <div class="brand"><img src="/img/muehle.png" alt=""><span id="step"></span></div>
         <div class="ladder" id="ladder"></div>
       </div>
-      <div class="clock" id="clock">
-        <svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="ring" cx="50" cy="50" r="44" stroke-dasharray="276.5" stroke-dashoffset="0"/></svg>
-        <div class="num" id="num">20</div>
-      </div>
+      <div class="status" id="status"></div>
       <div class="r"><b id="answered">0</b> / <span id="players">0</span><br>haben geantwortet</div>
     </div>
     <div class="rail"><div class="qframe shape"><div class="qbox shape" id="qtext"></div></div></div>
@@ -302,7 +294,6 @@ function render(s) {
   if (changed) clearInterval(tick);
   if (s.phase === 'lobby' && changed) { lastAnswered = 0; renderedIdx = -1; }
   // Restzeit aus Serverzeit berechnen
-  s.remaining = s.phase === 'question' ? Math.max(0, s.deadline - s.now) : s.seconds * 1000;
 
   if (s.phase === 'lobby') {
     show('vLobby');
@@ -335,27 +326,13 @@ function render(s) {
       $('info').textContent = ''; $('info').className = 'info';
       if (s.phase === 'read') sfx.start();
     }
-    if (s.phase === 'read') {
-      $('num').textContent = s.seconds; $('ring').style.strokeDashoffset = 0; $('clock').classList.remove('low');
-      $('clock').classList.add('wait');
-      $('nextBtn').textContent = 'Antworten freigeben';
-    } else $('clock').classList.remove('wait');
+    const st = $('status');
+    st.className = 'status' + (s.phase === 'read' ? ' wait' : s.phase === 'question' ? ' open' : '');
+    st.textContent = s.phase === 'read' ? 'GLEICH GEHT ES LOS' : s.phase === 'question' ? 'JETZT ABSTIMMEN' : 'AUFLÖSUNG';
+    if (s.phase === 'read') $('nextBtn').textContent = 'Abstimmung starten';
     if (s.phase === 'question' && changed) sfx.go();
-    if (s.phase === 'question' && changed) {
-      const end = Date.now() + s.remaining, total = s.seconds * 1000;
-      let last = -1;
-      const upd = () => {
-        const ms = Math.max(0, end - Date.now()), r = Math.ceil(ms / 1000);
-        $('num').textContent = r;
-        $('ring').style.strokeDashoffset = RING * (1 - ms / total);
-        $('clock').classList.toggle('low', r <= 5);
-        if (r !== last) { if (r <= 5 && r > 0 && last !== -1) sfx.tick(r <= 3); last = r; }
-      };
-      upd(); tick = setInterval(upd, 100);
-      $('nextBtn').textContent = 'Auflösen';
-    }
+    if (s.phase === 'question') $('nextBtn').textContent = 'Abstimmung beenden';
     if (s.phase === 'reveal' && changed) {
-      $('num').textContent = '0'; $('ring').style.strokeDashoffset = RING; $('clock').classList.remove('low');
       box.classList.add('stage-lock'); sfx.lock();
       $('nextBtn').textContent = s.index + 1 < s.total ? 'Zwischenstand' : 'Siegerehrung';
       revealTimer = setTimeout(() => {

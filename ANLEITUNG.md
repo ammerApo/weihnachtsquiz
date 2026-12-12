@@ -16,15 +16,15 @@ Alle Fragen stehen in `questions.js`.
 2. Der QR Code erscheint automatisch, die Gäste scannen und geben ihren Namen ein.
 3. Weiter mit Leertaste, Pfeil rechts, Enter oder einem Presenter. Ablauf pro Frage:
    a) Frage erscheint auf Beamer und Handys, du liest vor (Antworten noch gesperrt)
-   b) Weiter = Antworten freigeben, 20 Sekunden Countdown läuft
-   c) Auflösung kommt automatisch, wenn die Zeit um ist oder alle geantwortet haben (oder vorher per Weiter)
+   b) Weiter = Abstimmung starten, die Handys zeigen die Antworten (kein Countdown)
+   c) Weiter = Abstimmung beenden und auflösen. Wer bis dahin nicht abgestimmt hat, bekommt für diese Frage keine Punkte.
+      Haben alle abgestimmt, wird automatisch aufgelöst.
    d) Weiter = Zwischenstand, Weiter = nächste Frage. Nach Frage 8 kommt die Siegerehrung.
    Die Handys folgen immer automatisch deinem Stand, niemand kann vorspringen.
 4. Taste M = Ton an oder aus. Den Laptop für den Ton an die Anlage anschließen.
 5. Nach einem Probelauf vor dem Abend einmal "Neu starten" drücken, damit alle Testspieler gelöscht sind.
 
-Punkte: richtig 500 bis 1000, je schneller desto mehr.
-Optional: Variable `QUESTION_SECONDS` ändert die Antwortzeit.
+Punkte: richtig 500 bis 1000, je schneller desto mehr (der Schnelligkeitsbonus läuft über 30 Sekunden aus).
 
 ## Lokal testen
 `npm install` und `npm run dev`, dann http://localhost:3000/host öffnen. Ohne Upstash Zugangsdaten läuft eine Testdatenbank im Speicher.
